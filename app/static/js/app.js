@@ -5,6 +5,7 @@ let currentMilestoneType = '10';
 
 // Initialize
 document.addEventListener('DOMContentLoaded', async () => {
+    await syncFromExcel(false);
     await loadSettings();
     await loadDashboardStats();
     await loadNienLiem(1);
@@ -530,7 +531,10 @@ async function deleteSpirit(spiritId, spiritName) {
             throw new Error(json.message || 'Xóa hương linh thất bại');
         }
 
-        showToast(json.message || 'Đã xóa hương linh khỏi cơ sở dữ liệu');
+        const syncFailed = json.excel_sync && !json.excel_sync.success;
+        const syncMessage = json.excel_sync ? ` ${json.excel_sync.message}` : '';
+        showToast((json.message || 'Đã xóa hương linh khỏi cơ sở dữ liệu') + syncMessage, syncFailed ? 'error' : 'success');
+        if (!syncFailed) loadExcelInfo();
         await loadAllSpirits(1);
     } catch (error) {
         console.error('Error deleting spirit:', error);
@@ -685,7 +689,7 @@ async function loadExcelInfo() {
     }
 }
 
-async function syncFromExcel() {
+async function syncFromExcel(refresh = true) {
     const btns = ['btn-sync-excel-header', 'btn-sync-excel-settings'].map(id => document.getElementById(id));
     btns.forEach(btn => {
         if (btn) {
@@ -700,10 +704,12 @@ async function syncFromExcel() {
 
         if (json.success) {
             showToast('✅ ' + json.message);
-            await loadDashboardStats();
-            await loadNienLiem(1);
-            await loadMilestones(1);
-            await loadAllSpirits(1);
+            if (refresh) {
+                await loadDashboardStats();
+                await loadNienLiem(1);
+                await loadMilestones(1);
+                await loadAllSpirits(1);
+            }
             loadExcelInfo();
         } else {
             showToast('❌ ' + (json.message || 'Đồng bộ thất bại!'), 'error');

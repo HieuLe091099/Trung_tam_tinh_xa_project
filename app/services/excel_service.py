@@ -454,7 +454,7 @@ def import_excel():
 # export_to_excel – Ghi ngược DB → Excel (giữ VBA, backup tự động)
 # ---------------------------------------------------------------------------
 
-def export_to_excel():
+def export_to_excel(deleted_spirits=None):
     """
     Ghi ngược toàn bộ dữ liệu từ DB ra file Excel gốc.
     - Tự động backup trước khi ghi.
@@ -510,11 +510,17 @@ def export_to_excel():
             continue
         spirits_by_sheet.setdefault(sheet_name, []).append(s)
 
+    for deleted in (deleted_spirits or []):
+        sheet_name = deleted.get('sheet') or ''
+        if sheet_name:
+            spirits_by_sheet.setdefault(sheet_name, [])
+
     # --- Mở file Excel (giữ VBA macro) ---
     wb = openpyxl.load_workbook(excel_path, keep_vba=True)
     ignored_sheets = {'Overview', 'Tong_Hop', 'Tim_kiem', 'Theo_doi', 'So1', 'So2', 'So3'}
 
     total_updated = 0
+    total_deleted = 0
     total_not_found = 0
     sheet_results = []
 
@@ -570,7 +576,38 @@ def export_to_excel():
                 row_lookup[key] = row_idx
 
         sheet_updated = 0
+        sheet_deleted = 0
         sheet_not_found = 0
+
+        if deleted_spirits:
+            for deleted in deleted_spirits:
+                if (deleted.get('sheet') or '') != sheetname:
+                    continue
+
+                deleted_key = (
+                    (deleted.get('name') or '').lower().strip(),
+                    clean_str(deleted.get('tablet_no') or '').lower().strip(),
+                )
+                excel_row = row_lookup.get(deleted_key)
+                if excel_row is None:
+                    for (name, _tablet), row_number in row_lookup.items():
+                        if name == deleted_key[0]:
+                            excel_row = row_number
+                            break
+
+                if excel_row is None:
+                    continue
+
+                for cell in ws[excel_row]:
+                    cell.value = None
+                sheet_deleted += 1
+
+                # Removed rows must not remain as lookup targets for the DB update pass.
+                row_lookup = {
+                    key: row_number
+                    for key, row_number in row_lookup.items()
+                    if row_number != excel_row
+                }
 
         for spirit in spirits:
             name_key = (
@@ -608,6 +645,7 @@ def export_to_excel():
             sheet_updated += 1
 
         total_updated += sheet_updated
+        total_deleted += sheet_deleted
         total_not_found += sheet_not_found
         sheet_results.append({
             'sheet': sheetname,
@@ -639,6 +677,7 @@ def export_to_excel():
         'file_path': excel_path,
         'backup_path': backup_path,
         'total_updated': total_updated,
+        'total_deleted': total_deleted,
         'total_not_found': total_not_found,
         'skipped_no_sheet': skipped_no_sheet,
         'sheet_results': sheet_results,

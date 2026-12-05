@@ -10,15 +10,19 @@ from app.services.excel_service import find_excel_file, import_excel, export_to_
 bp = Blueprint('spirits', __name__)
 
 
-def _auto_sync_excel():
+def _auto_sync_excel(deleted_spirits=None):
     try:
-        result = export_to_excel()
+        result = export_to_excel(deleted_spirits)
         warnings = []
         if result['total_not_found']:
             warnings.append(f"{result['total_not_found']} bản ghi trong cơ sở dữ liệu không tìm thấy dòng Excel tương ứng")
         if result['skipped_no_sheet']:
             warnings.append(f"{result['skipped_no_sheet']} bản ghi mới không có sheet Excel nguồn")
-        message = f"Đồng bộ Excel tự động đã cập nhật {result['total_updated']} bản ghi."
+        deleted_count = result.get('total_deleted', 0)
+        message = f"Đồng bộ Excel tự động đã cập nhật {result['total_updated']} bản ghi"
+        if deleted_count:
+            message += f" và đã xóa {deleted_count} bản ghi"
+        message += '.'
         if warnings:
             message += ' ' + '; '.join(warnings) + '.'
         return {'success': not warnings, 'message': message}
@@ -166,7 +170,7 @@ def delete_spirit(spirit_id):
     conn = get_db()
     c = conn.cursor()
 
-    c.execute("SELECT name FROM spirits WHERE id = ?", (spirit_id,))
+    c.execute("SELECT * FROM spirits WHERE id = ?", (spirit_id,))
     spirit = c.fetchone()
     if not spirit:
         conn.close()
@@ -177,9 +181,11 @@ def delete_spirit(spirit_id):
     conn.commit()
     conn.close()
 
+    deleted_spirit = dict(spirit)
     return jsonify({
         'success': True,
-        'message': f"Đã xóa hương linh '{spirit['name']}' khỏi cơ sở dữ liệu"
+        'message': f"Đã xóa hương linh '{spirit['name']}' khỏi cơ sở dữ liệu",
+        'excel_sync': _auto_sync_excel([deleted_spirit])
     })
 
 @bp.route('/api/spirit', methods=['POST'])

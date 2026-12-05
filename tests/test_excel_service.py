@@ -67,6 +67,40 @@ class ExcelServiceTests(unittest.TestCase):
 
             self.assertEqual(tuple(row), (None, None, None, None))
 
+    def test_export_excel_clears_deleted_spirit_row(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            db_path = temp_path / 'test.db'
+            workbook_path = temp_path / 'DanhSachTrungTamTinhXa_test.xlsx'
+            backup_dir = temp_path / 'backups'
+
+            workbook = openpyxl.Workbook()
+            sheet = workbook.active
+            sheet.title = 'Tu_1'
+            sheet.append(['Vị Trí Hàng', 'Stt trên Bài Vị', 'Tên', 'Ghi chú'])
+            sheet.append(['34.03', '5593', 'Diệp Thị Hoa', 'Cần xóa'])
+            workbook.save(workbook_path)
+
+            deleted = {
+                'sheet': 'Tu_1',
+                'tablet_no': '5593',
+                'name': 'Diệp Thị Hoa',
+            }
+
+            with patch.object(database, 'DB_PATH', str(db_path)), \
+                 patch.object(excel_service, 'BACKUP_DIR', str(backup_dir)), \
+                 patch.object(excel_service, 'find_excel_file', return_value=str(workbook_path)):
+                database.init_db()
+                result = excel_service.export_to_excel([deleted])
+
+            exported = openpyxl.load_workbook(workbook_path, data_only=True)
+            exported_sheet = exported['Tu_1']
+            exported_row = tuple(exported_sheet.cell(row=2, column=column).value for column in range(1, 5))
+            exported.close()
+
+            self.assertEqual(result['total_deleted'], 1)
+            self.assertEqual(exported_row, (None, None, None, None))
+
 
 if __name__ == '__main__':
     unittest.main()
