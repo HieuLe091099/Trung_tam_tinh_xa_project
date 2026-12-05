@@ -5,14 +5,19 @@ import openpyxl
 from flask import Blueprint, jsonify, render_template, request, send_file
 from app.database import get_db
 from app.models.helpers import get_setting, parse_received_date
-from app.services.excel_service import find_excel_file, import_excel, export_to_excel
+from app.services.excel_service import (
+    find_excel_file,
+    import_excel,
+    export_to_excel,
+    sheet_name_for_location,
+)
 
 bp = Blueprint('spirits', __name__)
 
 
-def _auto_sync_excel(deleted_spirits=None):
+def _auto_sync_excel(deleted_spirits=None, append_spirit_ids=None):
     try:
-        result = export_to_excel(deleted_spirits)
+        result = export_to_excel(deleted_spirits, append_spirit_ids)
         warnings = []
         if result['total_not_found']:
             warnings.append(f"{result['total_not_found']} bản ghi trong cơ sở dữ liệu không tìm thấy dòng Excel tương ứng")
@@ -20,6 +25,8 @@ def _auto_sync_excel(deleted_spirits=None):
             warnings.append(f"{result['skipped_no_sheet']} bản ghi mới không có sheet Excel nguồn")
         deleted_count = result.get('total_deleted', 0)
         message = f"Đồng bộ Excel tự động đã cập nhật {result['total_updated']} bản ghi"
+        if result.get('total_added'):
+            message += f" và thêm {result['total_added']} bản ghi mới"
         if deleted_count:
             message += f" và đã xóa {deleted_count} bản ghi"
         message += '.'
@@ -195,6 +202,31 @@ def add_spirit():
     if not name:
         return jsonify({'success': False, 'message': 'Tên hương linh không được để trống'}), 400
 
+    location_detail = str(data.get('location_detail') or '').strip()
+    sheet_name = sheet_name_for_location(location_detail)
+    if not sheet_name:
+        return jsonify({
+            'success': False,
+            'message': 'Vị trí phải có dạng "Tủ 1" hoặc "Lầu 3" để xác định đúng sheet Excel'
+        }), 400
+    excel_path = find_excel_file()
+    if not os.path.isfile(excel_path):
+        return jsonify({'success': False, 'message': f'Không tìm thấy file Excel: {excel_path}'}), 409
+
+    workbook = openpyxl.load_workbook(
+        excel_path,
+        read_only=True,
+        keep_vba=excel_path.lower().endswith('.xlsm'),
+    )
+    try:
+        if sheet_name not in workbook.sheetnames:
+            return jsonify({
+                'success': False,
+                'message': f'Không tìm thấy sheet "{sheet_name}" trong file Excel'
+            }), 400
+    finally:
+        workbook.close()
+
     rec_date_raw = data.get('received_date')
     rec_year, rec_month, rec_day, formatted_rec_date = parse_received_date(rec_date_raw)
     storage_end_year, _, _, _ = parse_received_date(data.get('storage_end_year'))
@@ -203,16 +235,17 @@ def add_spirit():
     c = conn.cursor()
     c.execute("""
         INSERT INTO spirits (
-            name, dharma_name, location_type, location_detail, row_position, shelf, tablet_no,
+            sheet, name, dharma_name, location_type, location_detail, row_position, shelf, tablet_no,
             birth_date, death_date_lunar, death_zodiac, death_date_solar, extracted_year,
             extracted_month, extracted_day, received_date, received_year, received_month, received_day, storage_end_year,
             age, relative_name, relative_phone, relative_address, note
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """, (
+        sheet_name,
         name,
         data.get('dharma_name', ''),
-        data.get('location_type', 'Tủ'),
-        data.get('location_detail', 'Tủ 1'),
+        'Tủ' if sheet_name.startswith('Tu_') else 'Lầu',
+        location_detail,
         data.get('row_position', ''),
         data.get('shelf', ''),
         data.get('tablet_no', ''),
@@ -241,5 +274,5 @@ def add_spirit():
         'success': True,
         'message': 'Thêm mới thành công',
         'id': new_id,
-        'excel_sync': _auto_sync_excel()
+        'excel_sync': _auto_sync_excel(append_spirit_ids=[new_id])
     })

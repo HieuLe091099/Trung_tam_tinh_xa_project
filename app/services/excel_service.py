@@ -6,6 +6,8 @@ import glob
 import shutil
 import datetime
 import sqlite3
+from copy import copy
+from openpyxl.cell.cell import MergedCell
 
 from app.database import init_db, get_db
 from config import BACKUP_DIR, EXCEL_DIR
@@ -249,6 +251,15 @@ def _sheet_location(sheetname):
         return 'Khác', sheetname
 
 
+def sheet_name_for_location(location_detail):
+    """Map vị trí Tủ/Lầu trên biểu mẫu sang tên sheet Excel."""
+    match = re.fullmatch(r'\s*(Tủ|Tu|Lầu|Lau)\s*[_-]?\s*(\d+)\s*', str(location_detail or ''), re.IGNORECASE)
+    if not match:
+        return None
+    prefix = 'Tu' if match.group(1).lower().startswith(('tủ', 'tu')) else 'Lau'
+    return f'{prefix}_{int(match.group(2))}'
+
+
 # ---------------------------------------------------------------------------
 # import_excel – UPSERT thông minh (giữ nguyên fees_payment)
 # ---------------------------------------------------------------------------
@@ -454,13 +465,13 @@ def import_excel():
 # export_to_excel – Ghi ngược DB → Excel (giữ VBA, backup tự động)
 # ---------------------------------------------------------------------------
 
-def export_to_excel(deleted_spirits=None):
+def export_to_excel(deleted_spirits=None, append_spirit_ids=None):
     """
     Ghi ngược toàn bộ dữ liệu từ DB ra file Excel gốc.
     - Tự động backup trước khi ghi.
     - Giữ nguyên macro VBA (keep_vba=True).
-    - Chỉ cập nhật các hàng đã có sẵn trong Excel (match theo tên + tablet_no).
-    - Bản ghi thêm mới từ GUI (không có sheet nguồn) được bỏ qua và báo cáo.
+    - Cập nhật các hàng đã có sẵn theo tên + tablet_no.
+    - Thêm các bản ghi mới được chỉ định vào sheet theo vị trí.
     - Xử lý lỗi rõ ràng khi file Excel đang mở (bị lock).
     """
     excel_path = find_excel_file()
@@ -515,11 +526,14 @@ def export_to_excel(deleted_spirits=None):
         if sheet_name:
             spirits_by_sheet.setdefault(sheet_name, [])
 
+    append_spirit_ids = set(append_spirit_ids or [])
+
     # --- Mở file Excel (giữ VBA macro) ---
     wb = openpyxl.load_workbook(excel_path, keep_vba=True)
     ignored_sheets = {'Overview', 'Tong_Hop', 'Tim_kiem', 'Theo_doi', 'So1', 'So2', 'So3'}
 
     total_updated = 0
+    total_added = 0
     total_deleted = 0
     total_not_found = 0
     sheet_results = []
@@ -554,7 +568,7 @@ def export_to_excel(deleted_spirits=None):
 
         ws = wb[sheetname]
         rows_data = list(ws.iter_rows())
-        if len(rows_data) < 2:
+        if not rows_data:
             continue
 
         # Build column map từ header
@@ -576,6 +590,7 @@ def export_to_excel(deleted_spirits=None):
                 row_lookup[key] = row_idx
 
         sheet_updated = 0
+        sheet_added = 0
         sheet_deleted = 0
         sheet_not_found = 0
 
@@ -599,7 +614,8 @@ def export_to_excel(deleted_spirits=None):
                     continue
 
                 for cell in ws[excel_row]:
-                    cell.value = None
+                    if not isinstance(cell, MergedCell):
+                        cell.value = None
                 sheet_deleted += 1
 
                 # Removed rows must not remain as lookup targets for the DB update pass.
@@ -624,7 +640,72 @@ def export_to_excel(deleted_spirits=None):
                         break
 
             if excel_row is None:
-                sheet_not_found += 1
+                if spirit.get('id') not in append_spirit_ids:
+                    sheet_not_found += 1
+                    continue
+                if 'name' not in col_map or 'tablet_no' not in col_map:
+                    raise ValueError(f"Sheet '{sheetname}' thiếu cột Tên hoặc STT bài vị để thêm dữ liệu mới")
+
+                mapped_columns = sorted(set(col_map.values()))
+                excel_row = next(
+                    (
+                        row_idx
+                        for row_idx in range(2, ws.max_row + 1)
+                        if all(
+                            ws.cell(row=row_idx, column=col_idx + 1).value in (None, '')
+                            for col_idx in mapped_columns
+                        )
+                    ),
+                    ws.max_row + 1,
+                )
+                style_source_row = next(
+                    (
+                        row_idx
+                        for row_idx in range(excel_row - 1, 1, -1)
+                        if 'name' in col_map
+                        and clean_str(ws.cell(row=row_idx, column=col_map['name'] + 1).value)
+                    ),
+                    None,
+                )
+                if style_source_row:
+                    for col_idx in range(1, max(ws.max_column, max(mapped_columns, default=0) + 1) + 1):
+                        source_cell = ws.cell(row=style_source_row, column=col_idx)
+                        target_cell = ws.cell(row=excel_row, column=col_idx)
+                        if source_cell.has_style:
+                            target_cell._style = copy(source_cell._style)
+                        if source_cell.number_format:
+                            target_cell.number_format = source_cell.number_format
+
+                append_fields = [
+                    ('row_position', 'location_row'),
+                    ('tablet_no', 'tablet_no'),
+                    ('name', 'name'),
+                    ('dharma_name', 'dharma_name'),
+                    ('birth_date', 'birth_date'),
+                    ('death_date_lunar', 'death_date_lunar'),
+                    ('death_zodiac', 'death_zodiac'),
+                    ('death_date_solar', 'death_date_solar'),
+                    ('age', 'age'),
+                    ('note', 'note'),
+                    ('relative_name', 'relative_name'),
+                    ('relative_phone', 'relative_phone'),
+                    ('relative_address', 'relative_address'),
+                    ('received_date', 'received_date'),
+                    ('storage_end_year', 'storage_end_year'),
+                ]
+                for db_field, col_key in append_fields:
+                    if col_key not in col_map:
+                        continue
+                    val = spirit.get(db_field, '') or ''
+                    cell = ws.cell(row=excel_row, column=col_map[col_key] + 1)
+                    if col_key in ('death_date_solar', 'received_date') and val:
+                        excel_date = _to_excel_date(val)
+                        if excel_date:
+                            cell.value = excel_date
+                            cell.number_format = 'dd/mm/yyyy'
+                            continue
+                    cell.value = val if val else None
+                sheet_added += 1
                 continue
 
             # Ghi từng trường vào đúng ô
@@ -645,11 +726,13 @@ def export_to_excel(deleted_spirits=None):
             sheet_updated += 1
 
         total_updated += sheet_updated
+        total_added += sheet_added
         total_deleted += sheet_deleted
         total_not_found += sheet_not_found
         sheet_results.append({
             'sheet': sheetname,
             'updated': sheet_updated,
+            'added': sheet_added,
             'not_found': sheet_not_found
         })
         print(f"-> Sheet [{sheetname:12s}]: Cập nhật {sheet_updated} / Không tìm thấy {sheet_not_found}")
@@ -667,6 +750,7 @@ def export_to_excel(deleted_spirits=None):
     wb.close()
 
     print(f"\nHOÀN THÀNH! Đã ghi ngược {total_updated} bản ghi ra {os.path.basename(excel_path)}")
+    print(f"Đã thêm {total_added} bản ghi mới vào Excel")
     print(f"Backup lưu tại: {backup_path}")
     print(f"Không tìm thấy hàng tương ứng: {total_not_found}")
     print(f"Bỏ qua (thêm mới từ GUI): {skipped_no_sheet}")
@@ -677,6 +761,7 @@ def export_to_excel(deleted_spirits=None):
         'file_path': excel_path,
         'backup_path': backup_path,
         'total_updated': total_updated,
+        'total_added': total_added,
         'total_deleted': total_deleted,
         'total_not_found': total_not_found,
         'skipped_no_sheet': skipped_no_sheet,

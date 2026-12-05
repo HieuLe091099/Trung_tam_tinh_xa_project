@@ -42,6 +42,7 @@
 - Tùy chỉnh nội dung mẫu tin nhắn Zalo/SMS theo ý muốn.
 - Cập nhật thông tin địa chỉ và SĐT Tịnh Xá.
 - Tự động nạp và đồng bộ dữ liệu từ file Excel khi mở ứng dụng.
+- Bài vị thêm mới được ghi vào sheet Excel tương ứng với vị trí Tủ/Lầu.
 
 ---
 
