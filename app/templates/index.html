@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Quản Lý Niên Liễm & Tro Cốt - Tịnh Xá</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        amber: {
+                            50: '#fffbeb',
+                            100: '#fef3c7',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                            700: '#b45309',
+                            800: '#92400e',
+                            900: '#78350f',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
+
+    <!-- TOP HEADER -->
+    <header class="bg-gradient-to-r from-amber-800 via-amber-700 to-amber-900 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="w-11 h-11 rounded-full bg-amber-500/30 flex items-center justify-center border-2 border-amber-300 shadow-inner">
+                    <i class="fa-solid fa-dharmachakra text-2xl text-amber-200 animate-spin-slow"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wide flex items-center gap-2">
+                        <span>TỊNH XÁ TRUNG TÂM</span>
+                        <span class="text-xs bg-amber-600/60 text-amber-100 px-2 py-0.5 rounded border border-amber-400/40">v2.0</span>
+                    </h1>
+                    <p class="text-xs text-amber-200/90 font-medium">Hệ Thống Báo Niên Liễm & Quản Lý Thời Hạn Lưu Tro Cốt 10 Năm</p>
+                </div>
+            </div>
+
+            <!-- Quick Year & Status -->
+            <div class="flex items-center space-x-2 sm:space-x-3">
+                <div class="bg-amber-950/40 backdrop-blur px-3 py-1.5 rounded-lg border border-amber-600/40 flex items-center space-x-2 text-sm">
+                    <i class="fa-solid fa-calendar-check text-amber-300"></i>
+                    <span>Năm:</span>
+                    <span id="header-current-year" class="font-bold text-amber-200">2026</span>
+                </div>
+                <button onclick="syncFromExcel()" id="btn-sync-excel-header" class="bg-amber-800 hover:bg-amber-900 border border-amber-500/50 text-amber-100 px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 shadow-sm" title="Nạp và đồng bộ lại từ file Excel">
+                    <i class="fa-solid fa-file-excel text-amber-300"></i>
+                    <span class="hidden sm:inline">Đồng Bộ Excel</span>
+                </button>
+                <button onclick="refreshData()" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg text-sm font-medium transition flex items-center gap-1.5 shadow-sm" title="Làm mới dữ liệu">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span class="hidden sm:inline">Làm mới</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- NAVIGATION TABS -->
+        <div class="bg-amber-900/80 border-t border-amber-700/50 px-4 sm:px-6 lg:px-8">
+            <div class="max-w-7xl mx-auto flex space-x-1 sm:space-x-2 overflow-x-auto py-1 text-sm scrollbar-none">
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn active-tab px-4 py-2 rounded-md font-semibold transition flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Tổng Quan</span>
+                </button>
+                <button onclick="switchTab('nien-liem')" id="tab-nien-liem" class="tab-btn px-4 py-2 rounded-md font-semibold transition flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-hand-holding-dollar"></i>
+                    <span>Báo Niên Liễm (Hàng Năm)</span>
+                    <span id="badge-nien-liem" class="bg-amber-500 text-amber-950 text-xs px-1.5 py-0.2 rounded-full font-bold">...</span>
+                </button>
+                <button onclick="switchTab('milestones')" id="tab-milestones" class="tab-btn px-4 py-2 rounded-md font-semibold transition flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                    <span>Mốc 10 Năm (Lưu Cốt)</span>
+                    <span id="badge-milestones" class="bg-emerald-500 text-white text-xs px-1.5 py-0.2 rounded-full font-bold">...</span>
+                </button>
+                <button onclick="switchTab('spirits')" id="tab-spirits" class="tab-btn px-4 py-2 rounded-md font-semibold transition flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-list-ul"></i>
+                    <span>Tra Cứu Toàn Bộ</span>
+                </button>
+                <button onclick="switchTab('settings')" id="tab-settings" class="tab-btn px-4 py-2 rounded-md font-semibold transition flex items-center gap-2 whitespace-nowrap">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Cài Đặt</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+        <!-- ==================== TAB 1: DASHBOARD ==================== -->
+        <section id="view-dashboard" class="tab-view space-y-6">
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- Total Spirits -->
+                <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 hover:shadow-md transition">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Số Hương Linh</p>
+                            <h3 id="stat-total" class="text-3xl font-extrabold text-slate-800 mt-1">--</h3>
+                            <p class="text-xs text-slate-500 mt-1 flex items-center gap-1">
+                                <span id="stat-with-phone" class="font-bold text-emerald-600">--</span> có SĐT / 
+                                <span id="stat-without-phone" class="font-bold text-rose-500">--</span> thiếu SĐT
+                            </p>
+                        </div>
+                        <div class="w-12 h-12 bg-amber-50 text-amber-700 rounded-xl flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-users"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Storage Renewal Reminders -->
+                <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 hover:shadow-md transition">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Hồ Sơ Cần Nhắc Gia Hạn</p>
+                            <h3 id="stat-renewal-reminders" class="text-3xl font-extrabold text-amber-600 mt-1">--</h3>
+                            <p class="text-xs text-slate-500 mt-1">Đã quá hạn, đến hạn năm nay hoặc năm tới</p>
+                        </div>
+                        <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-calendar-days"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 10-Year Milestones -->
+                <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 hover:shadow-md transition">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Chạm Mốc 10 Năm</p>
+                            <h3 id="stat-milestones-10" class="text-3xl font-extrabold text-indigo-600 mt-1">--</h3>
+                            <p class="text-xs text-slate-500 mt-1">Tròn 10 năm (2016) & các mốc 20, 30 năm</p>
+                        </div>
+                        <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-hourglass-end"></i>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Quick Action Cards & Distribution -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Action Shortcuts -->
+                <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 space-y-4">
+                    <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-amber-500"></i>
+                        <span>Thao Tác Nhanh</span>
+                    </h3>
+                    <div class="space-y-2.5">
+                        <button onclick="goToNienLiemRenewals()" class="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 p-3 rounded-lg text-left font-medium transition flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fa-solid fa-bell text-amber-600 text-lg"></i>
+                                <div>
+                                    <div class="text-sm font-semibold">Xem danh sách cần gia hạn cốt</div>
+                                    <div class="text-xs text-amber-700">Theo ngày nhận và năm hết hạn thực tế</div>
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-amber-500 text-xs"></i>
+                        </button>
+
+                        <button onclick="goToMilestones10()" class="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 p-3 rounded-lg text-left font-medium transition flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fa-solid fa-award text-indigo-600 text-lg"></i>
+                                <div>
+                                    <div class="text-sm font-semibold">Xem danh sách tròn 10 năm lưu cốt (2016)</div>
+                                    <div class="text-xs text-indigo-700">Gửi thông báo gia hạn & tưởng niệm</div>
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-indigo-500 text-xs"></i>
+                        </button>
+
+                        <button onclick="openAddNewModal()" class="w-full bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 p-3 rounded-lg text-left font-medium transition flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fa-solid fa-user-plus text-slate-600 text-lg"></i>
+                                <div>
+                                    <div class="text-sm font-semibold">Thêm bài vị / hương linh mới</div>
+                                    <div class="text-xs text-slate-500">Ghi nhận thông tin hũ cốt mới tiếp nhận</div>
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-slate-400 text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Location Distribution -->
+                <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 lg:col-span-2 space-y-4">
+                    <h3 class="text-base font-bold text-slate-800 flex items-center justify-between">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-layer-group text-amber-600"></i>
+                            <span>Phân Bố Tro Cốt Theo Vị Trí (Tủ / Lầu)</span>
+                        </span>
+                        <span class="text-xs text-slate-500 font-normal">Top các khu vực đông nhất</span>
+                    </h3>
+                    <div id="location-bars" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-64 overflow-y-auto pr-1">
+                        <!-- Filled by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: BÁO NIÊN LIỄM ==================== -->
+        <section id="view-nien-liem" class="tab-view space-y-5 hidden">
+            <!-- Filter Bar -->
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-bell text-amber-600"></i>
+                            <span>Danh Sách Báo Niên Liễm</span>
+                        </h2>
+                        <span id="nien-liem-count-badge" class="bg-amber-100 text-amber-800 text-xs px-2.5 py-0.5 rounded-full font-bold">0 mục</span>
+                    </div>
+
+                    <!-- Export and Print Buttons -->
+                    <div class="flex items-center gap-2">
+                        <button onclick="exportNienLiemExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 shadow-sm">
+                            <i class="fa-solid fa-file-excel"></i>
+                            <span>Xuất Excel</span>
+                        </button>
+                        <button onclick="window.print()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2">
+                            <i class="fa-solid fa-print"></i>
+                            <span>In danh sách</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+                    <!-- Year -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Năm xem hạn gửi cốt:</label>
+                        <select id="filter-nl-year" onchange="loadNienLiem(1)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                            <option value="2026">Năm 2026</option>
+                            <option value="2025">Năm 2025</option>
+                            <option value="2024">Năm 2024</option>
+                            <option value="2027">Năm 2027</option>
+                        </select>
+                    </div>
+
+                    <!-- Month -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tháng nhận cốt:</label>
+                        <select id="filter-nl-month" onchange="loadNienLiem(1)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                            <option value="">-- Tất cả các tháng --</option>
+                            <option value="1">Tháng 1 (Giêng)</option>
+                            <option value="2">Tháng 2</option>
+                            <option value="3">Tháng 3</option>
+                            <option value="4">Tháng 4</option>
+                            <option value="5">Tháng 5</option>
+                            <option value="6">Tháng 6</option>
+                            <option value="7">Tháng 7</option>
+                            <option value="8">Tháng 8</option>
+                            <option value="9">Tháng 9</option>
+                            <option value="10">Tháng 10</option>
+                            <option value="11">Tháng 11</option>
+                            <option value="12">Tháng 12 (Chạp)</option>
+                        </select>
+                    </div>
+
+                    <!-- Location -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Vị trí (Tủ / Lầu):</label>
+                        <select id="filter-nl-location" onchange="loadNienLiem(1)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                            <option value="all">-- Tất cả vị trí --</option>
+                            <!-- Options populated dynamically -->
+                        </select>
+                    </div>
+
+                    <!-- Status -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Trạng thái:</label>
+                        <select id="filter-nl-status" onchange="loadNienLiem(1)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                            <option value="all">-- Tất cả liên hệ --</option>
+                            <option value="has_phone">Có số điện thoại</option>
+                            <option value="missing_phone">Thiếu số điện thoại</option>
+                        </select>
+                    </div>
+
+                    <!-- Search Input -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tìm kiếm nhanh:</label>
+                        <div class="relative">
+                            <input type="text" id="filter-nl-search" onkeyup="debounce(loadNienLiem, 300)(1)" placeholder="Tên, SĐT, Bài vị..." class="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none text-sm">
+                            <i class="fa-solid fa-search absolute left-2.5 top-3 text-slate-400 text-xs"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table Card -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm text-left">
+                        <thead class="bg-slate-100 text-slate-700 font-semibold text-xs uppercase tracking-wider">
+                            <tr>
+                                <th class="px-4 py-3 text-center">STT</th>
+                                <th class="px-4 py-3">Vị Trí & Bài Vị</th>
+                                <th class="px-4 py-3">Hương Linh</th>
+                                <th class="px-4 py-3 text-center">Đã Gửi / Hạn Gửi</th>
+                                <th class="px-4 py-3">Ngày Mất / Hạn Gửi Cốt</th>
+                                <th class="px-4 py-3">Thân Nhân & Liên Hệ</th>
+                                <th class="px-4 py-3 text-center">Tác Vụ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="nien-liem-tbody" class="divide-y divide-slate-100">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+                    <div id="nien-liem-page-info">Hiển thị 0 / 0 mục</div>
+                    <div class="flex items-center space-x-1" id="nien-liem-pagination">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: MỐC 10 NĂM ==================== -->
+        <section id="view-milestones" class="tab-view space-y-5 hidden">
+            <!-- Filter Bar -->
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-hourglass-half text-indigo-600"></i>
+                            <span>Thông Báo Mốc 10 Năm Lưu Cốt</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Theo dõi các mốc 10 năm, 20 năm, 30 năm lưu cốt để liên hệ gia đình gia hạn/tưởng niệm</p>
+                    </div>
+
+                    <!-- Export -->
+                    <button onclick="exportMilestonesExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>Xuất Excel Mốc 10 Năm</span>
+                    </button>
+                </div>
+
+                <!-- Milestone Category Tabs -->
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <button onclick="setMilestoneType('10')" id="m-btn-10" class="m-type-btn bg-indigo-600 text-white px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-star"></i>
+                        <span>Tròn 10 Năm (Gửi/Nhận <span class="calc-year-10">2016</span>)</span>
+                        <span id="badge-m10" class="bg-indigo-800 text-indigo-100 px-1.5 py-0.2 rounded-full ml-1">--</span>
+                    </button>
+
+                    <button onclick="setMilestoneType('20')" id="m-btn-20" class="m-type-btn bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                        <span>Tròn 20 Năm (Gửi/Nhận <span class="calc-year-20">2006</span>)</span>
+                        <span id="badge-m20" class="bg-slate-300 text-slate-800 px-1.5 py-0.2 rounded-full ml-1">--</span>
+                    </button>
+
+                    <button onclick="setMilestoneType('30')" id="m-btn-30" class="m-type-btn bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                        <span>Tròn 30 Năm (Gửi/Nhận <span class="calc-year-30">1996</span>)</span>
+                        <span id="badge-m30" class="bg-slate-300 text-slate-800 px-1.5 py-0.2 rounded-full ml-1">--</span>
+                    </button>
+
+                    <button onclick="setMilestoneType('all_10')" id="m-btn-all_10" class="m-type-btn bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                        <span>Tất cả mốc (10, 20, 30... năm)</span>
+                    </button>
+
+                    <button onclick="setMilestoneType('upcoming')" id="m-btn-upcoming" class="m-type-btn bg-amber-100 hover:bg-amber-200 text-amber-900 px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-clock"></i>
+                        <span>Sắp đến hạn (9 năm - <span class="calc-year-upcoming">2017</span>)</span>
+                    </button>
+                </div>
+
+                <!-- Secondary Filters -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm pt-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Lọc theo Vị trí:</label>
+                        <select id="filter-ms-location" onchange="loadMilestones(1)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <option value="all">-- Tất cả vị trí --</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Tìm kiếm nhanh:</label>
+                        <input type="text" id="filter-ms-search" onkeyup="debounce(loadMilestones, 300)(1)" placeholder="Tên hương linh, thân nhân, SĐT, ngày..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table Card -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm text-left">
+                        <thead class="bg-slate-100 text-slate-700 font-semibold text-xs uppercase tracking-wider">
+                            <tr>
+                                <th class="px-4 py-3 text-center">STT</th>
+                                <th class="px-4 py-3">Vị Trí & Bài Vị</th>
+                                <th class="px-4 py-3">Hương Linh</th>
+                                <th class="px-4 py-3 text-center">Ngày Nhận Cốt</th>
+                                <th class="px-4 py-3 text-center">Năm Nhận / Hạn Gửi</th>
+                                <th class="px-4 py-3 text-center">Thời Gian Đã Lưu</th>
+                                <th class="px-4 py-3">Thân Nhân & SĐT</th>
+                                <th class="px-4 py-3">Ghi Chú</th>
+                                <th class="px-4 py-3 text-center">Tác Vụ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="milestones-tbody" class="divide-y divide-slate-100">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+                    <div id="milestones-page-info">Hiển thị 0 / 0 mục</div>
+                    <div class="flex items-center space-x-1" id="milestones-pagination"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: TRA CỨU TOÀN BỘ ==================== -->
+        <section id="view-spirits" class="tab-view space-y-5 hidden">
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-list-ul text-amber-600"></i>
+                            <span>Tra Cứu & Quản Lý Toàn Bộ Tro Cốt</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Tìm kiếm trên hơn 7,200 bài vị, sửa đổi thông tin thân nhân & SĐT</p>
+                    </div>
+
+                    <button onclick="openAddNewModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2 rounded-lg text-sm font-semibold transition flex items-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Thêm Hương Linh Mới</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Vị trí (Tủ / Lầu):</label>
+                        <select id="filter-all-location" onchange="loadAllSpirits(1)" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                            <option value="all">-- Tất cả vị trí --</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Từ khóa tìm kiếm (Họ tên, SĐT, Pháp danh, Địa chỉ...):</label>
+                        <input type="text" id="filter-all-search" onkeyup="debounce(loadAllSpirits, 300)(1)" placeholder="Nhập tên hương linh, thân nhân hoặc SĐT..." class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Table Card -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm text-left">
+                        <thead class="bg-slate-100 text-slate-700 font-semibold text-xs uppercase tracking-wider">
+                            <tr>
+                                <th class="px-4 py-3 text-center">ID</th>
+                                <th class="px-4 py-3">Vị Trí</th>
+                                <th class="px-4 py-3">Họ Tên Hương Linh</th>
+                                <th class="px-4 py-3">Pháp Danh</th>
+                                <th class="px-4 py-3">Ngày Mất ÂL / DL</th>
+                                <th class="px-4 py-3">Thân Nhân & SĐT</th>
+                                <th class="px-4 py-3">Địa Chỉ / Ghi Chú</th>
+                                <th class="px-4 py-3 text-center">Tác Vụ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="all-spirits-tbody" class="divide-y divide-slate-100">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+                    <div id="all-spirits-page-info">Hiển thị 0 / 0 mục</div>
+                    <div class="flex items-center space-x-1" id="all-spirits-pagination"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 5: CÀI ĐẶT ==================== -->
+        <section id="view-settings" class="tab-view space-y-5 hidden">
+            <div class="bg-white rounded-xl p-6 shadow-sm border border-slate-200 max-w-3xl mx-auto space-y-6">
+                <div class="border-b border-slate-100 pb-3">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-amber-600"></i>
+                        <span>Cài Đặt Hệ Thống & Mẫu Tin Nhắn</span>
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Tùy chỉnh thông tin Tịnh Xá và nội dung mẫu gửi Zalo/SMS</p>
+                </div>
+
+                <form id="settings-form" onsubmit="saveSettings(event)" class="space-y-4 text-sm">
+                    <!-- General Settings -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Tên Tịnh Xá / Chùa:</label>
+                            <input type="text" id="set-temple_name" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Năm làm việc hiện tại:</label>
+                            <input type="number" id="set-current_year" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Số điện thoại liên hệ Tịnh Xá:</label>
+                            <input type="text" id="set-temple_phone" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Địa chỉ Tịnh Xá:</label>
+                            <input type="text" id="set-temple_address" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-100">
+
+                    <!-- Template Niên Liễm -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            <span>Mẫu Tin Nhắn Zalo / SMS Báo Niên Liễm:</span>
+                            <span class="text-slate-400 font-normal ml-1">(Dùng các biến: {relative_name}, {name}, {dharma_name}, {location}, {tablet_no}, {year}, {received_date}, {received_year}, {storage_term_years}, {storage_end_year}, {renewal_status}, {amount})</span>
+                        </label>
+                        <textarea id="set-zalo_template_nien_liem" rows="3" class="w-full border border-slate-300 rounded-lg p-3 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none font-mono"></textarea>
+                    </div>
+
+                    <!-- Template 10 Năm -->
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">
+                            <span>Mẫu Tin Nhắn Thông Báo Mốc 10 Năm:</span>
+                            <span class="text-slate-400 font-normal ml-1">(Dùng các biến: {relative_name}, {name}, {dharma_name}, {location}, {tablet_no}, {years_milestone}, {start_year}, {current_year})</span>
+                        </label>
+                        <textarea id="set-zalo_template_10_nam" rows="3" class="w-full border border-slate-300 rounded-lg p-3 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none font-mono"></textarea>
+                    </div>
+
+                    <div class="pt-2 flex justify-end">
+                        <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-6 py-2.5 rounded-lg shadow transition flex items-center gap-2">
+                            <i class="fa-solid fa-save"></i>
+                            <span>Lưu Cấu Hình</span>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Excel Sync Box -->
+                <div class="border-t border-slate-200 pt-6 mt-6">
+                    <div class="bg-gradient-to-br from-slate-50 to-emerald-50/40 rounded-xl p-5 border border-emerald-200/80 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                                    <i class="fa-solid fa-file-excel text-emerald-600 text-base"></i>
+                                    <span>Đồng Bộ Dữ Liệu Từ File Excel Gốc</span>
+                                </h3>
+                                <p class="text-xs text-slate-500 mt-1">Khi bạn sửa hoặc cập nhật danh sách bài vị trên file Excel, hãy nhấn nút bên dưới để nạp lại dữ liệu mới nhất vào hệ thống.</p>
+                            </div>
+                            <button onclick="syncFromExcel()" id="btn-sync-excel-settings" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-lg transition flex items-center gap-2 shadow-sm whitespace-nowrap self-start sm:self-auto">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                                <span>Đồng Bộ Ngay Từ Excel</span>
+                            </button>
+                        </div>
+                        <div class="bg-white/80 rounded-lg p-3 border border-slate-200 text-xs text-slate-600 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <span class="font-semibold text-slate-500">File Excel phát hiện:</span>
+                                <span id="excel-info-filename" class="font-mono font-bold text-emerald-800 ml-1">Đang kiểm tra...</span>
+                            </div>
+                            <div>
+                                <span class="font-semibold text-slate-500">Lần sửa đổi file gần nhất:</span>
+                                <span id="excel-info-mtime" class="font-mono text-slate-700 ml-1">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== MODAL: SỬA THÔNG TIN HƯƠNG LINH ==================== -->
+    <div id="edit-spirit-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden border border-slate-100">
+            <div class="bg-slate-800 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-bold text-base flex items-center gap-2">
+                    <i class="fa-solid fa-user-pen text-amber-400"></i>
+                    <span id="edit-modal-title">Cập Nhật Thông Tin Hương Linh & Thân Nhân</span>
+                </h3>
+                <button onclick="closeModal('edit-spirit-modal')" class="text-slate-400 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="edit-spirit-form" onsubmit="submitEditSpirit(event)" class="p-6 space-y-4 text-sm max-h-[80vh] overflow-y-auto">
+                <input type="hidden" id="edit-spirit_id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Họ & Tên Hương Linh (*):</label>
+                        <input type="text" id="edit-name" required class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 font-semibold">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Pháp Danh:</label>
+                        <input type="text" id="edit-dharma_name" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Vị Trí (Tủ / Lầu):</label>
+                        <input type="text" id="edit-location_detail" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Hàng / Kệ / STT Bài Vị:</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="edit-row_position" placeholder="Hàng" class="w-1/2 border border-slate-300 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-amber-500 text-xs">
+                            <input type="text" id="edit-tablet_no" placeholder="STT bài vị" class="w-1/2 border border-slate-300 rounded-lg px-2.5 py-2 focus:ring-2 focus:ring-amber-500 text-xs">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày Mất Âm Lịch:</label>
+                        <input type="text" id="edit-death_date_lunar" placeholder="VD: 15/08 Kỷ Dậu" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày Mất Dương Lịch:</label>
+                        <input type="text" id="edit-death_date_solar" placeholder="VD: 25/09/2016" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-indigo-900 mb-1 flex items-center gap-1">
+                            <i class="fa-solid fa-calendar-check text-indigo-600"></i>
+                            <span>Ngày Nhận Cốt (DD/MM/YYYY):</span>
+                        </label>
+                        <input type="text" id="edit-received_date" placeholder="VD: 18/11/2016" class="w-full border border-indigo-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 font-semibold text-indigo-900 bg-indigo-50/30">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Năm Hết Hạn Gửi Cốt:</label>
+                        <input type="number" id="edit-storage_end_year" min="1900" max="2200" placeholder="VD: 2035" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Năm Mất / Gửi (Dự phòng tính mốc):</label>
+                        <input type="number" id="edit-extracted_year" placeholder="VD: 2016" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tháng Kỳ (1 - 12):</label>
+                        <input type="number" id="edit-extracted_month" min="1" max="12" placeholder="VD: 8" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500">
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-100 pt-3">
+                    <h4 class="text-xs font-bold text-amber-800 uppercase tracking-wider mb-2">Thông Tin Thân Nhân</h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Họ Tên Thân Nhân:</label>
+                            <input type="text" id="edit-relative_name" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Số Điện Thoại (*):</label>
+                            <input type="text" id="edit-relative_phone" placeholder="0909xxxxxx" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 font-semibold text-emerald-700">
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Địa Chỉ Thân Nhân:</label>
+                            <input type="text" id="edit-relative_address" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500">
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi Chú:</label>
+                            <textarea id="edit-note" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-500 text-xs"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeModal('edit-spirit-modal')" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg font-medium text-xs">Hủy</button>
+                    <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-5 py-2.5 rounded-lg shadow text-xs flex items-center gap-1.5">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>Lưu Dữ Liệu</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION CONTAINER -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2"></div>
+
+    <!-- App JS -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
+
