@@ -59,6 +59,13 @@ python run.py
 ```
 Sau đó mở trình duyệt và truy cập: `http://127.0.0.1:5000`
 
+### Cách 3: Đóng gói thành file EXE trên Windows
+Chạy `build_exe.bat`. Sau khi hoàn tất, ứng dụng nằm trong thư mục `dist`:
+- `TrungTamTinhXa.exe`: chương trình khởi chạy ứng dụng và tự mở trình duyệt.
+- `data/`: cơ sở dữ liệu và file Excel được ứng dụng sử dụng, cần giữ cùng thư mục với EXE.
+
+Không gửi riêng file EXE nếu cần giữ dữ liệu hiện có; dữ liệu nằm trong `dist/data`. Hãy sao lưu thư mục `data` trước khi thay thế hoặc cập nhật bản đóng gói.
+
 ---
 
 ## 📁 Cấu Trúc Thư Mục
